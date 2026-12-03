@@ -1,18 +1,15 @@
 /**
- * Groundwork: an empty site plate, a bordered grid on its top; its edge is the
- * rest mark. Bring the pointer onto the plate and the campus builds: the wind
- * turbine, the substation pad with its poles and lines, the power block with
- * its annex and hollow stacks, two data halls on their lot, and a tank, each
- * rising after a delay set by its distance from where the pointer came in. The part nearest the pointer takes the
- * bright edge. Leaving sinks the campus the same way, and the site is empty
- * again. The slider is the stagger, in ms per 20 world units.
+ * Groundwork: a datacenter campus built on its gridded site plate (turbine, substation, power block,
+ * two halls, a tank), all there from the first frame. On the plate, every structure inside the
+ * pointer's radius lifts slightly off it, the nearest most, and takes the bright edge; away, it
+ * settles. The plate's edge is the rest mark. The slider is the radius, in world units.
  */
 const {
   Cam, clamp, facing, fit, prism, proj, rings, rrect, circ, ringAt, run, hull, poly, open, seg, fillet, rad,
   unproj, tween, tset, tval, tdone, mk, pointer, put, register, disposer, solid,
 } = HL;
 
-const EXT = 150, PB = 8, UNIT = 20;
+const EXT = 150, PB = 8, LIFT = 7;
 const ss = (a, b, p) => { const t = clamp((p - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const disc = (cx, cy, r) => circ(r, 32).map((s) => ({ ...s, u: s.u + cx, v: s.v + cy }));
 const pair = (cx, cy, r) => [disc(cx, cy, r), disc(cx, cy, r * 0.6)];
@@ -23,9 +20,12 @@ function mount({ stage, svg, read }, value) {
   // Centred on the empty plate (the rest pose); the built campus still fits above it.
   fit(C, [[-8, -8, -PB], [EXT + 8, EXT + 8, -PB], [EXT + 8, -8, -PB], [-8, EXT + 8, -PB], [-8, -8, 0]], 200, 172);
   const P = proj(C), front = facing(C);
-  let step = value, over = null;
+  let radius = value, over = null;
 
-  const g = mk("g", {}, svg);
+  const root = mk("g", {}, svg);
+  // g is where new parts go: the plate first, then each structure in its own group so it can lift as one.
+  let g = root;
+  const group = () => (g = mk("g", {}, root));
   const plate = solid(g);
   put(plate, prism(P, front, ...rings(-8, -8, EXT + 8, EXT + 8, 10, 2), -PB, 0));
   // An inset border on the plate's top, and six even cells inside it.
@@ -61,11 +61,12 @@ function mount({ stage, svg, read }, value) {
 
   // The turbine: a base pad, a tapered tower, a nacelle along y, three blades in the x–z plane that spin up as they grow.
   const T = [36, 30];
+  const tG = group();
   const tBase = solid(g), tower = solid(g), nac = solid(g);
   const tFoot = disc(T[0], T[1], 1.9), tTop = disc(T[0], T[1], 0.9), tIn = disc(T[0], T[1], 0.5);
   const blades = [0, 1, 2].map(() => path());
   const hubEl = mk("ellipse", { rx: 0, ry: 0 }, g);
-  const turb = { name: "turbine", c: [36, 32], lit: tower, tw: tween(0), draw(t) {
+  const turb = { name: "turbine", c: [36, 32], g: tG, lit: tower, draw(t) {
     box(tBase, rings(T[0] - 3.5, T[1] - 3.5, T[0] + 3.5, T[1] + 3.5, 3.5, 1), 0, 1.5 * ss(0, 0.15, t));
     const th = 50 * ss(0.05, 0.65, t);
     if (th < 0.5) clear(tower);
@@ -88,6 +89,7 @@ function mount({ stage, svg, read }, value) {
   } };
 
   // Substation: a thin pad, four poles at its corners, two transformers and a bushing between them, lines pole to pole.
+  const sG = group();
   const pad = solid(g);
   const poleAt = [[15, 55], [47, 55], [15, 93], [47, 93]];
   const pl = poleAt.map(() => null);
@@ -102,7 +104,7 @@ function mount({ stage, svg, read }, value) {
   let poleH = 0, lineF = 0;
   const PADH = 1.6;
   const tp = (k) => [poleAt[k][0], poleAt[k][1], PADH + poleH - 0.8];
-  const sub = { name: "substation", c: [31, 74], lit: pad, tw: tween(0), draw(t) {
+  const sub = { name: "substation", c: [31, 74], g: sG, lit: pad, draw(t) {
     box(pad, rings(11, 51, 51, 97, 1.5, 1.2), 0, PADH * ss(0, 0.25, t));
     box(trA, rings(21, 60, 37, 71, 1, 0.6), PADH, 8 * ss(0.2, 0.65, t));
     box(trB, rings(19, 75, 32, 87, 1, 0.6), PADH, 6 * ss(0.3, 0.75, t));
@@ -115,80 +117,82 @@ function mount({ stage, svg, read }, value) {
   } };
 
   // Power: the tall roofed block, a small and a big hollow stack beside it, a line in from the substation, a low annex.
+  const pG = group();
   const block = roofed(84, 18, 118, 54), stS = hollow(122, 17, 3.6), stB = hollow(144, 27, 5.6);
   const feed = path("nf");
   const annex = roofed(64, 60, 104, 76);
-  const power = { name: "power", c: [100, 40], lit: block.el, tw: tween(0), draw(t) {
+  const power = { name: "power", c: [100, 40], g: pG, lit: block.el, draw(t) {
     drawRoofed(block, 34 * ss(0, 0.65, t));
     drawHollow(stS, 44 * ss(0.25, 0.9, t));
     drawHollow(stB, 54 * ss(0.35, 1, t));
     drawRoofed(annex, 8 * ss(0.15, 0.7, t));
   } };
 
-  const h1 = roofed(28, 98, 68, 138), h2 = roofed(88, 82, 134, 130);
-  const hA = { name: "hall 1", c: [48, 118], lit: h1.el, tw: tween(0), draw(t) {
+  const aG = group(), h1 = roofed(28, 98, 68, 138);
+  const bG = group(), h2 = roofed(88, 82, 134, 130);
+  const hA = { name: "hall 1", c: [48, 118], g: aG, lit: h1.el, draw(t) {
     lot.setAttribute("d", t < 0.05 ? "" : poly(ringAt(P, rrect(20, 90, 20 + 56 * ss(0, 0.5, t), 90 + 56 * ss(0, 0.5, t), 3, 4), 0)));
     drawRoofed(h1, 14 * t);
   } };
-  const hB = { name: "hall 2", c: [111, 106], lit: h2.el, tw: tween(0), draw(t) { drawRoofed(h2, 14 * t); } };
-  const tank = hollow(118, 142, 6.5);
-  const tk = { name: "tank", c: [118, 142], lit: tank.el, tw: tween(0), draw(t) { drawHollow(tank, 8 * t); } };
+  const hB = { name: "hall 2", c: [111, 106], g: bG, lit: h2.el, draw(t) { drawRoofed(h2, 14 * t); } };
+  const kG = group(), tank = hollow(118, 142, 6.5);
+  const tk = { name: "tank", c: [118, 142], g: kG, lit: tank.el, draw(t) { drawHollow(tank, 8 * t); } };
 
   const units = [turb, sub, power, hA, hB, tk];
   const lits = [plate, ...units.map((u) => u.lit)];
+  for (const u of units) { u.draw(1); u.lf = tween(0, 450); u.on = false; } // built once; only the lift moves
+  const KZ = P(0, 0, 0)[1] - P(0, 0, 1)[1];
 
   function draw(now) {
-    for (const u of units) u.draw(tval(u.tw, now));
-    const f = Math.min(lineF, ss(0.6, 1, tval(power.tw, now)));
-    feed.setAttribute("d", f < 0.02 || poleH < 1 ? "" : sag(tp(1), [84.3, 54, 24], f, 7));
+    for (const u of units) {
+      const l = tval(u.lf, now);
+      u.g.setAttribute("transform", l < 0.01 ? "" : `translate(0 ${(-l * KZ).toFixed(2)})`);
+    }
+    // The feed runs from the last pole to the power block; it lives in the block's group, so its far end makes up the difference.
+    const a = tp(1), dz = tval(sub.lf, now) - tval(power.lf, now);
+    feed.setAttribute("d", sag([a[0], a[1], a[2] + dz], [84.3, 54, 24], 1, 7));
   }
   function mark() {
-    let pick = { lit: plate };
-    if (over) {
-      let best = Infinity;
-      for (const u of [turb, ...units]) { const d = Math.hypot(u.c[0] - over[0], u.c[1] - over[1]); if (d < best) { best = d; pick = u; } }
-    }
-    read.textContent = over ? pick.name : "rest";
-    for (const s of lits) s.sil.classList.toggle("hi", s === pick.lit);
+    const lit = units.filter((u) => u.on);
+    const dist = (u) => Math.hypot(u.c[0] - over[0], u.c[1] - over[1]);
+    const near = over && units.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+    read.textContent = lit.length && near ? near.name : "rest";
+    for (const s of lits) s.sil.classList.toggle("hi", lit.length ? lit.some((u) => u.lit === s) : s === plate);
   }
 
-  const B = register(stage, (dt, now) => {
-    draw(now);
-    return !units.every((u) => tdone(u.tw, now));
-  });
+  const B = register(stage, (dt, now) => (draw(now), !units.every((u) => tdone(u.lf, now))));
   bag.add(B.unregister);
 
-  function retarget(to, from) {
+  // Each structure's lift falls off with its distance from the pointer: full near it, none past the radius.
+  function aim() {
     const now = performance.now();
-    for (const u of units) tset(u.tw, to, now, (Math.hypot(u.c[0] - from[0], u.c[1] - from[1]) / UNIT) * step);
+    for (const u of units) {
+      const d = over ? Math.hypot(u.c[0] - over[0], u.c[1] - over[1]) : Infinity;
+      const to = LIFT * ss(radius, radius * 0.35, d);
+      u.on = to > LIFT * 0.15;
+      if (Math.abs(to - u.lf.to) > 0.05) tset(u.lf, to, now, 0);
+    }
+    mark(); B.wake();
   }
   const onPlate = (w) => w[0] > -8 && w[0] < EXT + 8 && w[1] > -8 && w[1] < EXT + 8;
-  function leave() { if (over) { const from = over; over = null; retarget(0, from); } mark(); B.wake(); }
+  function leave() { over = null; aim(); }
 
-  bag.add(pointer(stage, {
-    move: (p) => {
-      const w = unproj(C, p[0], p[1], 0);
-      if (!onPlate(w)) return leave();
-      if (!over) retarget(1, w);
-      over = w; mark(); B.wake();
-    },
-    leave,
-  }));
+  bag.add(pointer(stage, { move: (p) => { const w = unproj(C, p[0], p[1], 0); if (!onPlate(w)) return leave(); over = w; aim(); }, leave }));
   bag.add(() => svg.replaceChildren());
   draw(performance.now());
   mark();
 
   return {
-    set: (v) => { step = v; },
+    set: (v) => { radius = v; if (over) aim(); },
     destroy: bag.dispose,
   };
 }
 
 hairline({
   name: "groundwork",
-  means: "An empty site plate; hover it and a turbine-powered datacenter campus rises, staggered out from the pointer.",
+  means: "A turbine-powered datacenter campus on its site plate; the structures near the pointer lift slightly off the plate.",
   rules: [1, 2, 5, 6],
-  range: [25, 45, 70],
+  range: [35, 55, 80],
   tour: [[157, 144], [260, 162], [205, 201], null],
   mount,
 });
