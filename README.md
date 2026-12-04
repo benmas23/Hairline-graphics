@@ -61,6 +61,15 @@ addPropertyControls(Rack, {
 })
 ```
 
+### AssetCo, with colour
+
+`framer/AssetCo.tsx` is a ready-made component for `<hairline-assetco>` with a
+**Style** control: Single hue (a faint gradient per block in one colour, the
+outline's depth marking the tier), Multi-colour (the soft four-colour version:
+green owner, lavender holdings, gold assets, coral lender and user) and Lines
+only. The colour sits outside the figure, in CSS keyed on each part's
+`data-role`, so the figure itself stays line-only and passes `npm run check`.
+
 ## Options
 
 Attributes on the element:
