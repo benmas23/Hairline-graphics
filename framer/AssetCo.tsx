@@ -38,25 +38,32 @@ function single(hue: string, bg: string): Palette {
     }
 }
 
-function styles(id: string, style: string, hue: string, bg: string) {
+function styles(id: string, style: string, hue: string, bg: string, links: number) {
     const pal = style === "multi" ? MULTI : single(hue, bg)
     const scope = `hairline-assetco[data-nx="${id}"]`
     const defs = (Object.keys(pal) as Role[])
         .map((r) => `<linearGradient id="${id}-${r}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal[r][0]}"/><stop offset="1" stop-color="${pal[r][1]}"/></linearGradient>`)
         .join("")
-    const css = (Object.keys(pal) as Role[])
+    const link = mix(bg, style === "multi" ? "#8C7F74" : hue, links)
+    // The figure's own line styles have no specificity, so a site's global CSS can beat them. These restate them for this one instance.
+    const s = `${scope} svg`
+    const base =
+        `${scope}{--hairline-mid:${link};--hairline-lo:${mix(bg, link, 0.55)}}` +
+        `${s} :is(path,polygon,ellipse,line){fill:var(--hl-plate);stroke:var(--hl-mid);stroke-width:var(--hl-sw);vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;opacity:1;visibility:visible}` +
+        `${s} .nf{fill:none}${s} .sil{stroke:var(--hl-edge)}${s} .hi{stroke:var(--hl-hi)}${s} .lo{stroke:var(--hl-lo)}` +
+        `${s} path.dash{fill:none;stroke:var(--hl-mid);stroke-dasharray:3 3}`
+    const roles = (Object.keys(pal) as Role[])
         .map((r) => {
             const fill = style === "lines" ? "" : `fill:url(#${id}-${r});`
-            return `${scope} [data-role=${r}] path.sil{${fill}stroke:${pal[r][2]}}${scope} [data-role=${r}] path.lo{stroke:${pal[r][3]}}`
+            return `${s} [data-role=${r}] path.sil{${fill}stroke:${pal[r][2]}}${s} [data-role=${r}] path.lo{stroke:${pal[r][3]}}`
         })
         .join("")
-    const links = style === "multi" ? "#C9BFB6" : mix(bg, hue, 0.38)
-    return { defs, css: `${css}${scope}{--hairline-mid:${links};--hairline-lo:${mix(bg, links, 0.6)}}` }
+    return { defs, css: base + roles }
 }
 
-export default function AssetCo({ style = "single", hue = "#3F7A62", background = "#FAF6F3", intensity = 0.5, stroke = 1 }) {
+export default function AssetCo({ style = "single", hue = "#3F7A62", background = "#FAF6F3", links = 0.6, intensity = 0.5, stroke = 1 }) {
     const id = "nx" + useId().replace(/[^a-zA-Z0-9]/g, "")
-    const { defs, css } = styles(id, style, hue, background)
+    const { defs, css } = styles(id, style, hue, background, links)
     return (
         <div style={{ position: "relative", aspectRatio: "5 / 4", width: "100%" }}>
             <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: `<defs>${defs}</defs>` }} />
@@ -82,6 +89,7 @@ addPropertyControls(AssetCo, {
     },
     hue: { type: ControlType.Color, title: "Hue", defaultValue: "#3F7A62", hidden: (p) => p.style === "multi" },
     background: { type: ControlType.Color, title: "Background", defaultValue: "#FAF6F3" },
+    links: { type: ControlType.Number, title: "Link strength", min: 0.2, max: 1, step: 0.05, defaultValue: 0.6 },
     intensity: { type: ControlType.Number, title: "Hover slow", min: 0, max: 1, step: 0.05, defaultValue: 0.5 },
     stroke: { type: ControlType.Number, title: "Line width", min: 0.5, max: 2, step: 0.1, defaultValue: 1 },
 })
