@@ -1,8 +1,8 @@
 /**
  * AssetCo: an investment structure stacked in height, drawn in the shapes of a
  * structure chart. Squares are companies: the asset owner floats on top with
- * the bright edge, the companies it holds a tier below. Rhombi are assets, on
- * the ground. The circle is the lender and triangles are investors and
+ * the bright edge, the companies it holds a tier below. Smaller squares are
+ * assets, on the ground. The circle is the lender and triangles are investors and
  * partners, off to the side. Every part is a flat slab, one height per tier.
  * Dashed guides drop from parent to child. On its own the figure walks three
  * deals: parts that leave fall away and shrink, parts that stay shift to their
@@ -19,10 +19,10 @@ const {
 } = HL;
 
 const ZT = 72, ZM = 38, PERIOD = 5600;
-// shape, size, height. sq: a company; rh: an asset; ci: the lender; tr: an investor or partner
+// shape, size, height. sq: a company, or a smaller one for an asset; ci: the lender; tr: an investor or partner
 const E = {
   A: ["sq", 15, 6], S1: ["sq", 10, 4.5], S2: ["sq", 10, 4.5], S3: ["sq", 10, 4.5],
-  L: ["rh", 12, 3], F: ["rh", 12, 3], F2: ["rh", 12, 3], K: ["rh", 12, 3],
+  L: ["sq", 7, 3], F: ["sq", 7, 3], F2: ["sq", 7, 3], K: ["sq", 7, 3],
   D: ["ci", 10, 3], I: ["tr", 10, 3], U: ["tr", 10, 3],
 };
 // each deal: id -> [h (across the screen), d (depth), z, parent]; "~" links a side party to what it serves
@@ -62,12 +62,8 @@ function shape(kind, cx, cy, s) {
     const at = (R) => circ(R, 48).map((q) => ({ ...q, u: q.u + cx, v: q.v + cy }));
     return [at(s * 0.95), at(Math.max(0.3, s * 0.95 - 1.2))];
   }
-  // both lie flat and symmetric, as the squares do: drawn across the screen (h) and into it (d), then laid on the plane.
-  // the rhombus is long across and short in depth, so it reads flatter and wider than a square
-  const pts = (kind === "rh"
-    ? [[0, -0.6 * s], [0.92 * s, 0], [0, 0.6 * s], [-0.92 * s, 0]]
-    : [[0, -0.83 * s], [0.76 * s, 0.45 * s], [-0.76 * s, 0.45 * s]]
-  ).map(([h, d]) => [cx + d + h, cy + d - h]);
+  // a triangle is drawn across the screen (h) and into it (d), then laid on the plane
+  const pts = [[0, -0.83 * s], [0.76 * s, 0.45 * s], [-0.76 * s, 0.45 * s]].map(([h, d]) => [cx + d + h, cy + d - h]);
   const ccw = pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? pts : pts.slice().reverse();
   const r = Math.min(2.6, s * 0.3), b = Math.min(1.2, s * 0.25);
   return [polyRing(ccw, r), polyRing(insetPoly(ccw, b), Math.max(0.3, r - b * 0.6))];
