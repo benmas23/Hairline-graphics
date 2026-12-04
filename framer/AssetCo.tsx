@@ -2,7 +2,7 @@
 // Paste into Assets → Code → New code file. Bump the commit hash in the import when the figure changes.
 import { addPropertyControls, ControlType } from "framer"
 import { useId } from "react"
-import "https://cdn.jsdelivr.net/gh/benmas23/hairline-graphics@5f17f940d50eaa24311458ed972cf1483137bb3e/dist/hairline.js"
+import "https://cdn.jsdelivr.net/gh/benmas23/hairline-graphics@138dc2a5812f41804e4f74ad41f4b82f50f627fb/dist/hairline.js"
 
 type Role = "owner" | "holding" | "asset" | "party"
 // [gradient top, gradient bottom, outline, inner lines] per role
